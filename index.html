@@ -1,0 +1,813 @@
+<!-- FOR ANGELIQUE — v4
+     loader→hero (counter + image reveal) · intro (inline photos) · 3D carousel
+     · encouragement as a Flip "creative clutter" desk · note from Kuya
+     Adapted from two Codegrid references; their "hop"/power eases were remapped to the
+     project's motion tokens, their ES-module imports rewired to the global GSAP build,
+     and SplitText replaced with a hand-rolled mask split. Runs straight off disk. -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="A small editorial, made for Angelique — eighteen and onward.">
+<title>For Angelique</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400;1,500&family=Caveat:wght@500;600&family=Work+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+
+<!-- arm the intro before first paint so the loader never flashes; neutralised under reduced motion -->
+<script>document.documentElement.classList.add('intro-armed');</script>
+
+<style>
+/* ============================================================
+   MOTION TOKENS — the only eases allowed on this project
+   ============================================================ */
+:root{
+  --ease-signature: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-smooth:    cubic-bezier(0.4, 0.0, 0.2, 1);
+  --ease-none:      none;
+  --ease-loop:      linear;
+
+  --ivory:      #F4EEE4;
+  --paper:      #FBF7F0;
+  --ink:        #2B2420;
+  --ink-soft:   #7C6F64;
+  --coral:      #FF4A1F;
+  --coral-deep: #C83D14;
+  --sky:        #8FC0EC;
+  --sky-deep:   #4D87C7;
+  --gold:       #C9A876;
+  --gold-soft:  rgba(201,168,118,0.42);
+  --overlay:    #16120F;
+
+  --serif:  'Instrument Serif', Georgia, serif;
+  --book:   'Cormorant Garamond', Georgia, serif;
+  --hand:   'Caveat', cursive;
+  --sans:   'Work Sans', -apple-system, sans-serif;
+
+  --fs-eyebrow: clamp(0.62rem, 2.5vw, 0.72rem);
+  --fs-lead:    clamp(1.55rem, 5.8vw, 2.3rem);
+  --fs-section: clamp(2.2rem, 9vw, 3rem);
+  --pad-x: clamp(1.4rem, 6vw, 3.5rem);
+}
+
+*{ margin:0; padding:0; box-sizing:border-box; }
+html, body{ overflow-x:clip; }
+html{ -webkit-text-size-adjust:100%; }
+html.intro-lock, html.intro-lock body{ overflow:hidden; height:100%; } /* scroll held during the loader */
+
+body{
+  font-family:var(--sans); font-weight:300;
+  color:var(--ink); background:var(--ivory); line-height:1.7;
+  -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+}
+::selection{ background:var(--coral); color:var(--paper); }
+img{ display:block; max-width:100%; }
+button{ font:inherit; color:inherit; background:none; border:none; cursor:pointer; }
+
+/* ---------- ambient bokeh + grain ---------- */
+#ambient{ position:fixed; inset:0; z-index:0; pointer-events:none; }
+#ambient canvas{ width:100%; height:100%; display:block; }
+body.no-webgl #ambient{
+  background:
+    radial-gradient(80% 60% at 18% 22%, rgba(255,74,31,0.10), transparent 60%),
+    radial-gradient(75% 65% at 82% 78%, rgba(143,192,236,0.18), transparent 62%),
+    var(--ivory);
+  background-size:180% 180%;
+}
+@media (prefers-reduced-motion: no-preference){
+  body.no-webgl #ambient{ animation:drift 26s var(--ease-loop) infinite alternate; }
+}
+@keyframes drift{ from{ background-position:0% 0%; } to{ background-position:100% 100%; } }
+
+.grain{
+  position:fixed; inset:-50%; z-index:40; pointer-events:none;
+  opacity:0.045; mix-blend-mode:multiply;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+main{ position:relative; z-index:1; }
+
+.eyebrow{
+  font-family:var(--sans); font-size:var(--fs-eyebrow); font-weight:500;
+  text-transform:uppercase; letter-spacing:0.3em; color:var(--ink-soft);
+  display:flex; align-items:center; gap:0.8rem;
+}
+.eyebrow::after{ content:''; flex:0 0 38px; height:1px; background:var(--coral); }
+.eyebrow--center{ justify-content:center; }
+.eyebrow--center::after{ display:none; }
+
+/* ============================================================
+   00 / LOADER → HERO  (counter + image reveal)
+   Defaults below are the REVEALED state, so a no-JS load still shows the hero.
+   .intro-armed flips them to the loading state (+ a CSS failsafe in case JS never runs).
+   ============================================================ */
+.hero{ position:relative; width:100%; height:100svh; overflow:hidden; }
+
+.hero-overlay{
+  position:absolute; inset:0; background:var(--overlay);
+  clip-path:polygon(0% 0%, 100% 0%, 100% 0%, 0% 0%); /* revealed = clipped away */
+  will-change:clip-path; z-index:5;
+}
+.counter{ position:absolute; right:2rem; bottom:1.6rem; color:var(--paper); }
+.counter span{ font-family:var(--serif); font-size:clamp(2.6rem,9vw,4.2rem); line-height:1; }
+.overlay-text-container{ position:absolute; top:1.8rem; left:1.8rem; height:2rem; overflow:hidden; }
+.overlay-text{ display:flex; flex-direction:column; transform:translateY(-6rem); will-change:transform; }
+.overlay-text p{
+  color:var(--paper); height:2rem; display:flex; align-items:center;
+  font-family:var(--sans); font-size:0.82rem; letter-spacing:0.18em; text-transform:uppercase;
+}
+
+.hero-images{
+  position:absolute; top:50%; transform:translateY(-50%);
+  width:100%; padding:0 2rem; display:flex; justify-content:center; gap:0.75vw;
+  will-change:gap; z-index:2;
+}
+.hero-images .img{
+  width:13vw; aspect-ratio:5/7; overflow:hidden;
+  opacity:1; clip-path:polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%);
+  will-change:opacity, transform, clip-path;
+}
+.hero-images .img img{ width:100%; height:100%; object-fit:cover; object-position:center 22%; }
+
+.hero-tagline{
+  position:absolute; top:13%; left:0; width:100%; text-align:center;
+  font-family:var(--sans); font-size:var(--fs-eyebrow); letter-spacing:0.28em;
+  text-transform:uppercase; color:var(--ink-soft); opacity:1; z-index:3;
+}
+.hero-header{ position:absolute; bottom:1.5rem; width:100%; text-align:center; z-index:-1; }
+.hero-header h1{
+  font-family:var(--serif); font-weight:400; line-height:0.85;
+  font-size:clamp(3.6rem, 15vw, 11rem); color:var(--ink);
+}
+.hero-header .word-mask{ display:inline-block; overflow:hidden; vertical-align:bottom; padding-bottom:0.08em; }
+.hero-header .word-inner{ display:inline-block; transform:translateY(0); will-change:transform; }
+
+/* loading state — only when motion is welcome (reduced-motion users skip the whole show) */
+@media (prefers-reduced-motion: no-preference){
+  .intro-armed .hero-overlay{
+    clip-path:polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%);
+    animation:ovFailsafe 1s var(--ease-signature) 6.5s forwards; /* only fires if JS never boots */
+  }
+  .intro-armed .overlay-text{ transform:translateY(2rem); }
+  .intro-armed .hero-images .img{
+    opacity:0; transform:translateY(50%) scale(0.5);
+    animation:imgFailsafe 1s var(--ease-signature) 6.5s forwards;
+  }
+  .intro-armed .hero-tagline{ opacity:0; animation:tagFailsafe 0.8s var(--ease-smooth) 7.2s forwards; }
+  .intro-armed .hero-header .word-inner{ transform:translateY(110%); animation:wordFailsafe 0.8s var(--ease-signature) 7s forwards; }
+}
+@keyframes ovFailsafe{ to{ clip-path:polygon(0% 0%, 100% 0%, 100% 0%, 0% 0%); } }
+@keyframes imgFailsafe{ to{ opacity:1; transform:none; } }
+@keyframes tagFailsafe{ to{ opacity:1; } }
+@keyframes wordFailsafe{ to{ transform:none; } }
+
+/* ============================================================
+   01 / INTRODUCTION  (word reveal + images inline in the text)
+   ============================================================ */
+.intro{ position:relative; padding:clamp(5rem,14vw,8rem) var(--pad-x) clamp(5rem,12vw,7rem); max-width:780px; margin:0 auto; overflow:hidden; }
+.intro-body{ margin-top:clamp(2rem,6vw,2.6rem); }
+.intro-lead{ font-family:var(--serif); font-weight:400; font-size:var(--fs-lead); line-height:1.5; color:var(--ink); }
+.intro-lead + .intro-lead{ margin-top:1rem; }
+.intro-lead .w{ display:inline-block; }
+.intro-lead em{ font-style:italic; color:var(--coral-deep); }
+
+.ink-photo{ display:inline-block; vertical-align:middle; margin:0 0.18em; }
+.ink-photo img{
+  height:clamp(2.3rem,7vw,3.1rem); width:auto; object-fit:cover; object-position:center 18%;
+  border:3px solid #fff; border-radius:2px; box-shadow:0 8px 20px -8px rgba(43,36,32,0.45);
+  transform:rotate(-3deg); background:var(--ivory);
+}
+.ink-photo--tilt img{ transform:rotate(4deg); }
+.ink-ico{ display:inline-block; width:0.8em; height:0.8em; vertical-align:-0.02em; margin:0 0.12em; }
+.ink-ico svg{ width:100%; height:100%; display:block; }
+.ico-coral{ color:var(--coral); }
+.ico-sky{ color:var(--sky-deep); }
+
+.intro-badge{ width:clamp(82px,20vw,108px); margin:2.6rem 0 0 auto; display:block; }
+@media (prefers-reduced-motion: no-preference){ .intro-badge .seal-spin{ animation:spin 18s var(--ease-loop) infinite; transform-origin:50% 50%; } }
+@keyframes spin{ from{ transform:rotate(0); } to{ transform:rotate(360deg); } }
+.intro-badge text{ font-family:var(--sans); font-size:11px; font-weight:500; letter-spacing:0.2em; text-transform:uppercase; fill:var(--ink); }
+.intro-badge .seal-core{ fill:var(--coral); }
+
+/* ============================================================
+   02 / CAROUSEL  (7 white frames on an infinite 3D ring)
+   ============================================================ */
+.carousel{ padding:clamp(5rem,14vw,8rem) 0 clamp(5rem,12vw,7rem); overflow:hidden; }
+.carousel-head{ padding:0 var(--pad-x); text-align:center; }
+.carousel-head h2{ justify-content:center; }
+.carousel-sub{ margin-top:0.8rem; font-family:var(--book); font-style:italic; font-size:1rem; color:var(--ink-soft); }
+
+.car-viewport{
+  position:relative; display:flex; gap:6vw; overflow-x:auto;
+  scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch;
+  padding:clamp(2rem,7vw,3rem) var(--pad-x); scrollbar-width:none;
+}
+.car-viewport::-webkit-scrollbar{ display:none; }
+.car-ring{ display:contents; }
+.car-item{
+  flex:0 0 72vw; max-width:300px; scroll-snap-align:center;
+  background:#fff; padding:0.55rem 0.55rem 0.7rem;
+  box-shadow:0 24px 60px -22px rgba(43,36,32,0.55); text-align:center;
+}
+.car-media{ aspect-ratio:4/5; overflow:hidden; background:var(--ivory); }
+.car-media img{ width:100%; height:100%; object-fit:cover; object-position:center 22%; pointer-events:none; }
+.car-caption{ font-family:var(--hand); font-weight:500; font-size:1.35rem; line-height:1.15; color:var(--ink); padding:0.55rem 0.3rem 0.2rem; }
+
+.carousel.is-live .car-viewport{ display:block; overflow:visible; padding:0; height:clamp(360px,94vw,500px); perspective:1150px; touch-action:pan-y; cursor:grab; scroll-snap-type:none; }
+.carousel.is-live .car-viewport.is-dragging{ cursor:grabbing; }
+.carousel.is-live .car-ring{ display:block; position:absolute; inset:0; transform-style:preserve-3d; }
+.carousel.is-live .car-item{ position:absolute; left:50%; top:50%; width:clamp(190px,56vw,250px); max-width:none; flex:none; backface-visibility:hidden; will-change:transform,opacity; }
+
+/* ============================================================
+   03 / ENCOURAGEMENT  (the "creative clutter" desk, Flip-powered)
+   ============================================================ */
+.encourage{ position:relative; }
+.clutter{ position:relative; width:100%; height:100svh; max-width:1400px; margin:0 auto; overflow:hidden; }
+@media (max-width:1400px){ .clutter{ overflow-x:hidden; } }
+
+.clutter-note{
+  position:absolute; width:min(420px, 86vw); text-align:center;
+  display:flex; flex-direction:column; align-items:center; gap:1rem; z-index:10;
+}
+.clutter-note .eyebrow{ justify-content:center; }
+.clutter-quote{
+  font-family:var(--serif); font-style:italic;
+  font-size:clamp(1.5rem,5.5vw,2rem); line-height:1.3; color:var(--ink);
+  min-height:5.2em; display:flex; align-items:center; justify-content:center;
+}
+.clutter-actions{ display:flex; align-items:center; gap:0.6rem; }
+.clutter-btn{
+  min-height:48px; padding:0 1.6rem; display:inline-flex; align-items:center; justify-content:center;
+  font-family:var(--sans); font-size:0.62rem; font-weight:500; letter-spacing:0.22em; text-transform:uppercase;
+  color:var(--ink); border:1px solid var(--gold);
+  transition:background-color 0.32s var(--ease-smooth), color 0.32s var(--ease-smooth);
+}
+.clutter-btn:hover{ background:var(--gold); color:var(--paper); }
+.clutter-btn:active{ background:var(--coral); border-color:var(--coral); color:var(--paper); }
+.clutter-dl{
+  width:48px; height:48px; flex:none; display:grid; place-items:center;
+  border:1px solid var(--gold-soft); border-radius:50%; color:var(--ink-soft);
+  transition:background-color 0.3s var(--ease-smooth), color 0.3s var(--ease-smooth), border-color 0.3s var(--ease-smooth);
+}
+.clutter-dl svg{ width:18px; height:18px; }
+.clutter-dl:hover{ background:var(--gold); color:var(--paper); border-color:var(--gold); }
+.clutter-dl:active{ background:var(--coral); border-color:var(--coral); color:var(--paper); }
+
+.clutter-item{ position:absolute; will-change:transform; }
+.clutter-item img{ width:100%; height:100%; object-fit:contain; pointer-events:none; }
+
+.clutter-modes{ position:absolute; bottom:6svh; left:50%; transform:translateX(-50%); display:flex; gap:0.5rem; z-index:11; }
+.clutter-modes button{
+  width:44px; height:44px; display:grid; place-items:center;
+  border:1px solid var(--gold-soft); border-radius:0.55rem; color:var(--ink-soft); background:var(--paper);
+  transition:background-color 0.4s var(--ease-smooth), color 0.4s var(--ease-smooth), border-color 0.4s var(--ease-smooth);
+}
+.clutter-modes button svg{ width:20px; height:20px; }
+.clutter-modes button.active{ background:var(--gold); color:var(--paper); border-color:var(--gold); }
+.clutter-modes button:active{ transform:scale(0.92); }
+
+/* mobile: clutter gets busy, so mute the items and lay a scrim so the note stays legible */
+@media (max-width:1000px){
+  .clutter::after{ content:''; position:absolute; inset:0; background:rgba(244,238,228,0.58); z-index:5; pointer-events:none; }
+  .clutter-item{ filter:saturate(0); }
+}
+
+/* ============================================================
+   04 / NOTE FROM KUYA
+   ============================================================ */
+.note{ position:relative; overflow:hidden; min-height:100svh; display:grid; place-items:center; padding:clamp(5rem,14vw,8rem) var(--pad-x); text-align:center; }
+.note-bg{ position:absolute; inset:0; z-index:0; }
+.note-bg img{ width:100%; height:100%; object-fit:cover; object-position:center 30%; filter:blur(6px) brightness(0.95) saturate(0.85); transform:scale(1.1); will-change:transform; }
+.note-bg::after{ content:''; position:absolute; inset:0; background:rgba(244,238,228,0.80); }
+.note-card{ position:relative; z-index:1; max-width:480px; background:rgba(251,247,240,0.62); border:1px solid var(--gold-soft); padding:clamp(2.8rem,9vw,3.6rem) clamp(1.8rem,7vw,2.6rem); box-shadow:0 24px 60px -28px rgba(43,36,32,0.35); }
+.note-text{ margin-top:1.1rem; font-family:var(--hand); font-size:clamp(1.7rem,7vw,2rem); line-height:1.5; color:var(--ink); }
+.note-sign{ display:block; margin-top:1.1rem; font-family:var(--book); font-style:italic; font-size:1.1rem; color:var(--ink-soft); }
+
+/* ---------- closing ---------- */
+.outro{ padding:clamp(5rem,14vw,8rem) var(--pad-x) calc(clamp(5rem,14vw,8rem) + env(safe-area-inset-bottom)); text-align:center; }
+.outro h2{ font-family:var(--serif); font-style:italic; font-weight:400; font-size:var(--fs-section); line-height:1.2; max-width:14em; margin:0 auto; }
+.outro h2 .accent{ color:var(--coral); }
+.outro-sub{ margin-top:1.2rem; font-size:0.64rem; letter-spacing:0.26em; text-transform:uppercase; color:var(--ink-soft); }
+
+/* loader/hero — mobile */
+@media (max-width:1000px){
+  .counter{ right:1.1rem; bottom:1.1rem; }
+  .overlay-text-container{ top:1.1rem; left:1.1rem; }
+  .hero-images{ padding:0 0.6rem; }
+  .hero-images .img{ width:26vw; }
+  .hero-header{ bottom:2rem; }
+}
+</style>
+</head>
+<body>
+
+<div id="ambient" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+
+<main>
+
+  <!-- 00 / loader → hero -->
+  <section class="hero" id="top">
+    <div class="hero-overlay" aria-hidden="true">
+      <div class="counter"><span id="count">0</span></div>
+      <div class="overlay-text-container">
+        <div class="overlay-text">
+          <p>Chapter eighteen</p>
+          <p>Made with love</p>
+          <p>Welcome</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="hero-images" aria-hidden="true">
+      <div class="img"><img src="public/angelique/ANJ-COLLAGE-1.avif" alt=""></div>
+      <div class="img"><img src="public/angelique/ANJ-COLLAGE-2.avif" alt=""></div>
+      <div class="img hero-img"><img src="public/angelique/ANJ-1.avif" alt="Angelique"></div>
+      <div class="img"><img src="public/angelique/ANJ-COLLAGE-3.avif" alt=""></div>
+      <div class="img"><img src="public/angelique/ANJ-2.avif" alt=""></div>
+    </div>
+
+    <p class="hero-tagline">a small editorial &middot; eighteen, and onward</p>
+    <div class="hero-header"><h1>Angelique</h1></div>
+  </section>
+
+  <!-- 01 / introduction -->
+  <section class="intro" id="introduction" aria-labelledby="intro-h">
+    <h2 id="intro-h" class="eyebrow">No. 01 &middot; an introduction</h2>
+    <div class="intro-body">
+      <p class="intro-lead" data-split>Some people are easy to write about. This one is for the girl who is kind<span class="ink-ico ico-coral" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 1l2.3 7.7L22 11l-7.7 2.3L12 21l-2.3-7.7L2 11l7.7-2.3z"/></svg></span>without making a thing of it, pretty without fishing for anyone to say so<span class="ink-photo" aria-hidden="true"><img src="public/angelique/ANJ-1.avif" alt=""></span>, and quietly figuring out a life where she will spend her days taking care of people<span class="ink-ico ico-sky" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 20s-7-4.6-7-9.6A4 4 0 0 1 12 7a4 4 0 0 1 7 3.4C19 15.4 12 20 12 20z"/></svg></span>.</p>
+
+      <p class="intro-lead" data-split>This is a small space to say she is so so loved<span class="ink-ico ico-coral" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 2v20M2 12h20M5 5l14 14M19 5L5 19"/></svg></span>. At <em>eighteen</em><span class="ink-photo ink-photo--tilt" aria-hidden="true"><img src="public/angelique/ANJ-2.avif" alt=""></span>, and in every version of herself that comes after this.</p>
+    </div>
+
+    <svg class="intro-badge" viewBox="0 0 120 120" data-reveal aria-hidden="true">
+      <g class="seal-spin">
+        <defs><path id="sealCircle" d="M60,60 m-44,0 a44,44 0 1,1 88,0 a44,44 0 1,1 -88,0"/></defs>
+        <text><textPath href="#sealCircle">an editorial of her &#10038; chapter eighteen &#10038;</textPath></text>
+      </g>
+      <circle class="seal-core" cx="60" cy="60" r="13"/>
+    </svg>
+  </section>
+
+  <!-- 02 / carousel -->
+  <section class="carousel" id="gallery" aria-labelledby="gallery-h">
+    <div class="carousel-head">
+      <h2 id="gallery-h" class="eyebrow eyebrow--center">No. 02 &middot; the gallery</h2>
+      <p class="carousel-sub">drag to spin it &middot; tap a photo to make it twirl</p>
+    </div>
+    <div class="car-viewport" id="carViewport">
+      <div class="car-ring" id="carRing">
+        <button class="car-item" type="button"><span class="car-media"><img src="public/angelique/ANJ-1.avif" alt="Angelique in a portrait" draggable="false"></span><span class="car-caption">the cover girl herself</span></button>
+        <button class="car-item" type="button"><span class="car-media"><img src="public/angelique/ANJ-2.avif" alt="Angelique smiling" draggable="false" loading="lazy"></span><span class="car-caption">the kind of pretty that doesn't try too hard</span></button>
+        <button class="car-item" type="button"><span class="car-media"><img src="public/angelique/ANJ-COLLAGE-1.avif" alt="A collage of Angelique" draggable="false" loading="lazy"></span><span class="car-caption">future Nurse Calanao</span></button>
+        <button class="car-item" type="button"><span class="car-media"><img src="public/angelique/REACTION-TO-PICS.avif" alt="A funny reaction face" draggable="false" loading="lazy"></span><span class="car-caption">My honest reaction to these pics</span></button>
+        <button class="car-item" type="button"><span class="car-media"><img src="public/angelique/ANJ-COLLAGE-2.avif" alt="Another collage of Angelique" draggable="false" loading="lazy"></span><span class="car-caption">main character energy</span></button>
+        <button class="car-item" type="button"><span class="car-media"><img src="public/angelique/ANJ-COLLAGE-3.avif" alt="A third collage of Angelique" draggable="false" loading="lazy"></span><span class="car-caption">just for the vibes</span></button>
+        <button class="car-item" type="button"><span class="car-media"><img src="public/angelique/ANJ-3.avif" alt="Angelique in another portrait" draggable="false" loading="lazy"></span><span class="car-caption">proof that some people simply glow</span></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 / encouragement as a creative-clutter desk -->
+  <section class="encourage" id="encouragement" aria-labelledby="enc-h">
+    <div class="clutter" id="clutter">
+      <div class="clutter-note" id="clutterNote">
+        <h2 id="enc-h" class="eyebrow eyebrow--center">A little encouragement</h2>
+        <p class="clutter-quote" id="quoteText" aria-live="polite"></p>
+        <div class="clutter-actions">
+          <button class="clutter-btn" id="quoteNext" type="button">Tap for a little encouragement</button>
+          <button class="clutter-dl" id="quoteSave" type="button" aria-label="Download this note as an image">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="clutter-item" id="cl-music"><img src="public/clutter/music.avif" alt="" loading="lazy"></div>
+      <div class="clutter-item" id="cl-cd"><img src="public/clutter/cd.avif" alt="" loading="lazy"></div>
+      <div class="clutter-item" id="cl-dialog"><img src="public/clutter/dialog.avif" alt="" loading="lazy"></div>
+      <div class="clutter-item" id="cl-folder"><img src="public/clutter/folder.avif" alt="" loading="lazy"></div>
+      <div class="clutter-item" id="cl-macmini"><img src="public/clutter/macmini.avif" alt="" loading="lazy"></div>
+      <div class="clutter-item" id="cl-paper"><img src="public/clutter/paper.avif" alt="" loading="lazy"></div>
+      <div class="clutter-item" id="cl-passport"><img src="public/clutter/passport.avif" alt="" loading="lazy"></div>
+      <div class="clutter-item" id="cl-portrait"><img src="public/clutter/portrait.avif" alt="" loading="lazy"></div>
+      <div class="clutter-item" id="cl-appicon"><img src="public/clutter/appicon.avif" alt="" loading="lazy"></div>
+      <div class="clutter-item" id="cl-lighter"><img src="public/clutter/lighter.avif" alt="" loading="lazy"></div>
+      <div class="clutter-item" id="cl-cursor"><img src="public/clutter/cursor.avif" alt="" loading="lazy"></div>
+
+      <div class="clutter-modes" role="group" aria-label="Rearrange the desk">
+        <button class="active" type="button" data-mode="chaos" aria-label="Scatter">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>
+        </button>
+        <button type="button" data-mode="cleanup" aria-label="Tidy">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+        </button>
+        <button type="button" data-mode="notebook" aria-label="Journal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h11a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z"/><path d="M4 4v14"/></svg>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 / note from kuya -->
+  <section class="note" id="note" aria-labelledby="note-h">
+    <div class="note-bg"><img src="public/angelique/ANJ-3.avif" alt=""></div>
+    <div class="note-card" data-note-card>
+      <h2 id="note-h" class="eyebrow eyebrow--center">A note, just for you</h2>
+      <p class="note-text">You've grown into someone truly admirable. Stay pretty, stay healthy, and know that I'm always rooting for you. Halong ka.</p>
+      <span class="note-sign">Kuya</span>
+    </div>
+  </section>
+
+  <!-- closing -->
+  <section class="outro" id="closing">
+    <h2>Happy 18th, Angelique. Here's to <span class="accent">every chapter</span> after this one.</h2>
+    <p class="outro-sub">made with care, just for you</p>
+  </section>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/CustomEase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/Flip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.14/dist/lenis.min.js"></script>
+
+<script>
+(function(){
+  'use strict';
+
+  // No GSAP (offline / blocked CDN)? Bail — the CSS failsafe still reveals the hero and the page stays usable.
+  if(typeof gsap === 'undefined') return;
+  document.documentElement.classList.remove('intro-armed');
+
+  /* MOTION TOKENS via CustomEase (GSAP can't parse CSS cubic-beziers). Falls back to linear if missing. */
+  let hasCE = false;
+  try{
+    if(window.CustomEase){
+      gsap.registerPlugin(CustomEase);
+      CustomEase.create('tokenSignature', '0.22, 1, 0.36, 1');
+      CustomEase.create('tokenSmooth',    '0.4, 0, 0.2, 1');
+      hasCE = true;
+    }
+  }catch(e){}
+  const EASE = hasCE
+    ? { signature:'tokenSignature', smooth:'tokenSmooth', none:'none' }
+    : { signature:'none', smooth:'none', none:'none' };
+
+  const hasST = !!window.ScrollTrigger;
+  if(hasST) gsap.registerPlugin(ScrollTrigger);
+  if(window.Flip) gsap.registerPlugin(Flip);
+
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---- Lenis ---- */
+  let lenis = null;
+  if(window.Lenis && !reduceMotion){
+    lenis = new Lenis({ lerp:0.1, smoothWheel:true });
+    if(hasST) lenis.on('scroll', ScrollTrigger.update);
+  }
+
+  /* ---- ambient bokeh ---- */
+  let ambient = null;
+  (function initAmbient(){
+    if(typeof THREE === 'undefined'){ document.body.classList.add('no-webgl'); return; }
+    try{
+      const stage = document.getElementById('ambient');
+      const renderer = new THREE.WebGLRenderer({ alpha:true, antialias:false, powerPreference:'low-power' });
+      if(!renderer.getContext()){ document.body.classList.add('no-webgl'); return; }
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      stage.appendChild(renderer.domElement);
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.1, 100);
+      camera.position.z = 14;
+      const c = document.createElement('canvas'); c.width = c.height = 64;
+      const cx = c.getContext('2d');
+      const g = cx.createRadialGradient(32,32,0,32,32,32);
+      g.addColorStop(0,'rgba(255,250,245,0.9)'); g.addColorStop(1,'rgba(255,250,245,0)');
+      cx.fillStyle = g; cx.fillRect(0,0,64,64);
+      const tex = new THREE.CanvasTexture(c);
+      const COUNT = 80, pos = new Float32Array(COUNT*3), col = new Float32Array(COUNT*3);
+      const tints = [[1.0,0.45,0.30],[0.56,0.75,0.92],[0.96,0.92,0.86]];
+      for(let i=0;i<COUNT;i++){
+        pos[i*3]=(Math.random()-0.5)*30; pos[i*3+1]=(Math.random()-0.5)*30; pos[i*3+2]=(Math.random()-0.5)*20;
+        const t=tints[i%3]; col[i*3]=t[0]; col[i*3+1]=t[1]; col[i*3+2]=t[2];
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+      geo.setAttribute('color', new THREE.BufferAttribute(col,3));
+      const mat = new THREE.PointsMaterial({ size:0.85, map:tex, transparent:true, depthWrite:false, vertexColors:true, opacity:0.4, blending:THREE.AdditiveBlending });
+      const points = new THREE.Points(geo, mat); scene.add(points);
+      ambient = { renderer, scene, camera, points };
+      window.addEventListener('resize', () => {
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        camera.aspect = window.innerWidth/window.innerHeight; camera.updateProjectionMatrix();
+        if(reduceMotion) renderer.render(scene, camera);
+      });
+    }catch(e){ document.body.classList.add('no-webgl'); }
+  })();
+
+  /* ---- one ticker: Lenis + bokeh + carousel ---- */
+  let carouselFrame = null;
+  gsap.ticker.add((time) => {
+    if(lenis) lenis.raf(time * 1000);
+    if(ambient && !reduceMotion && !document.hidden){
+      ambient.points.rotation.y += 0.0004; ambient.points.rotation.x += 0.00016;
+      ambient.renderer.render(ambient.scene, ambient.camera);
+    }
+    if(carouselFrame) carouselFrame(time);
+  });
+  gsap.ticker.lagSmoothing(0);
+  if(ambient && reduceMotion) ambient.renderer.render(ambient.scene, ambient.camera);
+
+  /* ---- splitters ---- */
+  function splitWords(el){
+    const nodes = Array.from(el.childNodes); el.textContent = ''; const out = [];
+    nodes.forEach((node) => {
+      if(node.nodeType === Node.TEXT_NODE){
+        node.textContent.split(/\s+/).filter(Boolean).forEach((word) => {
+          const s = document.createElement('span'); s.className = 'w'; s.textContent = word;
+          el.appendChild(s); el.appendChild(document.createTextNode(' ')); out.push(s);
+        });
+      } else if(node.nodeType === Node.ELEMENT_NODE){
+        node.style.display = 'inline-block'; el.appendChild(node); el.appendChild(document.createTextNode(' ')); out.push(node);
+      }
+    });
+    return out;
+  }
+  // word-mask split for the hero name (replaces SplitText's mask:"words")
+  function maskSplit(el){
+    const words = el.textContent.trim().split(/\s+/); el.textContent = ''; const inners = [];
+    words.forEach((w,i) => {
+      const mask = document.createElement('span'); mask.className = 'word-mask';
+      const inner = document.createElement('span'); inner.className = 'word-inner'; inner.textContent = w;
+      mask.appendChild(inner); el.appendChild(mask);
+      if(i < words.length-1) el.appendChild(document.createTextNode(' '));
+      inners.push(inner);
+    });
+    return inners;
+  }
+
+  /* ============================================================
+     LOADER → HERO  (counter + image reveal; "hop"/power → tokens)
+     ============================================================ */
+  (function runHero(){
+    const countEl = document.getElementById('count');
+    const counter = { v:0 };
+    const words = maskSplit(document.querySelector('.hero-header h1'));
+    function unlock(){ document.documentElement.classList.remove('intro-lock'); if(lenis) lenis.start(); }
+
+    if(reduceMotion){
+      countEl.textContent = '100';
+      gsap.set('.hero-overlay', { clipPath:'polygon(0% 0%, 100% 0%, 100% 0%, 0% 0%)' });
+      gsap.set('.hero-images .img', { opacity:1, y:0, scale:1, clipPath:'none' });
+      gsap.set('.overlay-text', { y:'-6rem' });
+      gsap.set('.hero-tagline', { opacity:1 });
+      gsap.set(words, { yPercent:0 });
+      return; // never locked, nothing to unlock
+    }
+
+    document.documentElement.classList.add('intro-lock');
+    if(lenis) lenis.stop();
+
+    // initial (loading) states, set inline so the hand-off from .intro-armed is seamless
+    gsap.set('.hero-overlay', { clipPath:'polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)' });
+    gsap.set('.hero-images .img', { opacity:0, y:'50%', scale:0.5, clipPath:'polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)' });
+    gsap.set('.overlay-text', { y:'2rem' });
+    gsap.set('.hero-tagline', { opacity:0 });
+    gsap.set(words, { yPercent:110 });
+
+    gsap.timeline({ delay:0.4 }).to(counter, {
+      v:100, duration:4, ease:EASE.signature,
+      onUpdate:() => { countEl.textContent = Math.floor(counter.v); }
+    });
+
+    gsap.timeline({ delay:0.7 })
+      .to('.overlay-text', { y:'0rem',  duration:0.75, ease:EASE.signature })
+      .to('.overlay-text', { y:'-2rem', duration:0.75, ease:EASE.signature, delay:0.55 })
+      .to('.overlay-text', { y:'-4rem', duration:0.75, ease:EASE.signature, delay:0.55 })
+      .to('.overlay-text', { y:'-6rem', duration:0.75, ease:EASE.signature, delay:0.75 });
+
+    gsap.timeline({ delay:0.5, onComplete:unlock })
+      .to('.hero-images .img', { y:0, opacity:1, stagger:0.05, duration:1, ease:EASE.signature })
+      .to('.hero-images', { gap:'0.75vw', duration:1, delay:0.5, ease:EASE.signature })   // one-shot layout move — the reference's signature spread
+      .to('.hero-images .img', { scale:1, duration:1, ease:EASE.signature }, '<')
+      .to('.hero-images .img:not(.hero-img)', { clipPath:'polygon(0% 0%, 100% 0%, 100% 0%, 0% 0%)', duration:1, stagger:0.1, ease:EASE.signature })
+      .to('.hero-img', { scale:2, duration:1, ease:EASE.signature })
+      .to('.hero-overlay', { clipPath:'polygon(0% 0%, 100% 0%, 100% 0%, 0% 0%)', duration:1, ease:EASE.signature })
+      .to(words, { yPercent:0, duration:0.75, stagger:0.1, ease:EASE.signature }, '-=0.5')
+      .to('.hero-tagline', { opacity:1, duration:0.6, ease:EASE.smooth }, '-=0.3');
+  })();
+
+  /* ---- scroll scenes ---- */
+  if(hasST && !reduceMotion){
+    gsap.utils.toArray('[data-reveal]').forEach((el) => {
+      gsap.from(el, { autoAlpha:0, y:34, duration:1, ease:EASE.signature, scrollTrigger:{ trigger:el, start:'top 88%' } });
+    });
+    document.querySelectorAll('[data-split]').forEach((el) => {
+      const units = splitWords(el);
+      gsap.from(units, { autoAlpha:0, y:24, stagger:0.03, duration:0.8, ease:EASE.signature, scrollTrigger:{ trigger:el, start:'top 82%' } });
+    });
+    gsap.from('[data-note-card]', { autoAlpha:0, y:30, duration:1, ease:EASE.signature, scrollTrigger:{ trigger:'.note', start:'top 75%' } });
+    gsap.to('.note-bg img', { yPercent:8, ease:EASE.none, scrollTrigger:{ trigger:'.note', start:'top bottom', end:'bottom top', scrub:true } });
+    ScrollTrigger.create({ trigger:'.clutter', start:'top 75%', once:true, onEnter:drawEcg });
+    window.addEventListener('load', () => ScrollTrigger.refresh());
+    if(document.fonts && document.fonts.ready) document.fonts.ready.then(() => ScrollTrigger.refresh());
+  }
+
+  /* ============================================================
+     CAROUSEL — 7 frames, infinite drift, drag to spin, tap to twirl
+     ============================================================ */
+  (function initCarousel(){
+    const carousel = document.getElementById('gallery');
+    const viewport = document.getElementById('carViewport');
+    const items = gsap.utils.toArray('.car-item');
+    const COUNT = items.length, STEP = 360 / COUNT, AUTO = 0.05;
+    let radius = 320, rot = 0, dragging = false, lastX = 0, lastT = 0, velocity = 0, travel = 0;
+    items.forEach((it) => { it._spin = { v:0 }; });
+    carousel.classList.add('is-live');
+
+    function measure(){ const w = items[0].offsetWidth || 240; radius = (w/2)/Math.tan(Math.PI/COUNT) + 26; }
+    measure(); window.addEventListener('resize', measure);
+
+    carouselFrame = function(time){
+      if(reduceMotion && !dragging && Math.abs(velocity) < 0.001) return;
+      if(!dragging){
+        if(Math.abs(velocity) > 0.02){ rot += velocity; velocity *= 0.94; }
+        else if(!reduceMotion){ rot += AUTO; }
+      }
+      for(let i=0;i<COUNT;i++){
+        const angle = i*STEP + rot + items[i]._spin.v;
+        const depth = Math.cos(angle * Math.PI/180);
+        const bob = reduceMotion ? 0 : Math.sin(time*0.8 + i*1.7) * 4;
+        items[i].style.transform = 'translate(-50%,-50%) rotateY('+angle.toFixed(3)+'deg) translateZ('+radius.toFixed(1)+'px) translateY('+bob.toFixed(2)+'px)';
+        items[i].style.opacity = (0.25 + 0.75 * Math.pow((depth+1)/2, 1.6)).toFixed(3);
+        items[i].style.zIndex = Math.round(depth*100) + 100;
+      }
+    };
+    carouselFrame(0);
+
+    viewport.addEventListener('pointerdown', (e) => {
+      dragging = true; travel = 0; velocity = 0; lastX = e.clientX; lastT = performance.now();
+      viewport.classList.add('is-dragging'); try{ viewport.setPointerCapture(e.pointerId); }catch(_){}
+    });
+    viewport.addEventListener('pointermove', (e) => {
+      if(!dragging) return;
+      const dx = e.clientX - lastX, now = performance.now(), dt = Math.max(now - lastT, 1);
+      travel += Math.abs(dx); rot += dx * 0.3; velocity = (dx / dt) * 16; lastX = e.clientX; lastT = now;
+    });
+    function release(){ if(!dragging) return; dragging = false; viewport.classList.remove('is-dragging'); }
+    viewport.addEventListener('pointerup', release);
+    viewport.addEventListener('pointercancel', release);
+    items.forEach((it) => {
+      it.addEventListener('click', () => {
+        if(travel > 8 || reduceMotion) return;
+        gsap.to(it._spin, { v: it._spin.v + 360, duration:1, ease:EASE.signature });
+      });
+    });
+  })();
+
+  /* ============================================================
+     ENCOURAGEMENT — creative-clutter desk (Flip) + the quote note
+     Ported from the reference: ES imports → global API, power3.inOut → token.
+     ============================================================ */
+  (function initClutter(){
+    const desk = document.getElementById('clutter');
+    const note = document.getElementById('clutterNote');
+    const items = gsap.utils.toArray('.clutter-item');
+    const flipTargets = [note, ...items];
+    const switches = document.querySelectorAll('.clutter-modes button');
+    let activeMode = 'chaos';
+
+    const itemSizes = { music:325, appicon:100, cd:400, cursor:125, dialog:300, folder:150, lighter:225, macmini:250, paper:375, passport:250, portrait:375 };
+    const arrangements = {
+      chaos: { header:{ x:50, y:47.5, center:true }, items:[
+        {id:'music',x:-2.5,y:-2.5,rotation:-15},{id:'appicon',x:20,y:15,rotation:5},{id:'cd',x:72.5,y:5,rotation:0},
+        {id:'cursor',x:72.5,y:75,rotation:0},{id:'dialog',x:80,y:60,rotation:15},{id:'folder',x:90,y:50,rotation:5},
+        {id:'lighter',x:2.5,y:45,rotation:-10},{id:'macmini',x:9.5,y:55,rotation:15},{id:'paper',x:5,y:15,rotation:10},
+        {id:'passport',x:-2.5,y:65,rotation:-35},{id:'portrait',x:65,y:20,rotation:-5} ]},
+      cleanup: { header:{ x:70, y:37.5, center:false }, items:[
+        {id:'music',x:76.5,y:-5,rotation:0},{id:'appicon',x:64.5,y:6,rotation:0},{id:'cd',x:0,y:47.5,rotation:0},
+        {id:'cursor',x:63.5,y:23,rotation:0},{id:'dialog',x:34.5,y:59,rotation:0},{id:'folder',x:24.5,y:33,rotation:0},
+        {id:'lighter',x:-6,y:3.5,rotation:0},{id:'macmini',x:82.5,y:66,rotation:0},{id:'paper',x:9,y:-3.5,rotation:0},
+        {id:'passport',x:60,y:65.5,rotation:0},{id:'portrait',x:36.5,y:5.5,rotation:0} ]},
+      notebook: { header:{ x:50, y:47.5, center:true }, items:[
+        {id:'music',x:45,y:0.5,rotation:20},{id:'appicon',x:65,y:70,rotation:25},{id:'cd',x:27.5,y:15,rotation:10},
+        {id:'cursor',x:75,y:35,rotation:0},{id:'dialog',x:30,y:57.5,rotation:10},{id:'folder',x:25,y:40,rotation:10},
+        {id:'lighter',x:30,y:7.5,rotation:30},{id:'macmini',x:50,y:50,rotation:-5},{id:'paper',x:10,y:10,rotation:-30},
+        {id:'passport',x:16.5,y:50,rotation:-20},{id:'portrait',x:57.5,y:20,rotation:10} ]}
+    };
+
+    function setLayout(mode){
+      const w = desk.offsetWidth, h = desk.offsetHeight, layout = arrangements[mode];
+      const isMobile = w < 1000;
+      const scale = Math.min(1, w / 1200); // keep the clutter from overflowing small screens
+      const centered = isMobile || layout.header.center;
+      const offX = centered ? note.offsetWidth / 2 : 0;
+      const offY = centered ? note.offsetHeight / 2 : 0;
+      const hx = isMobile ? 50 : layout.header.x;
+      const hy = isMobile ? 47.5 : layout.header.y;
+      gsap.set(note, { x:(hx/100)*w - offX, y:(hy/100)*h - offY, rotation:0 });
+      layout.items.forEach(({ id, x, y, rotation }) => {
+        gsap.set('#cl-'+id, { x:(x/100)*w, y:(y/100)*h, width:itemSizes[id]*scale, height:itemSizes[id]*scale, rotation });
+      });
+    }
+    function switchMode(mode){
+      if(mode === activeMode) return;
+      if(window.Flip && !reduceMotion){
+        const state = Flip.getState(flipTargets);
+        setLayout(mode);
+        Flip.from(state, { duration:1.25, ease:EASE.signature, stagger:{ amount:0.1, from:'center' }, absolute:true });
+      } else {
+        setLayout(mode); // no Flip / reduced motion: snap straight to the arrangement
+      }
+      activeMode = mode;
+    }
+
+    setLayout('chaos');
+    switches.forEach((btn) => btn.addEventListener('click', () => {
+      switches.forEach((b) => b.classList.remove('active')); btn.classList.add('active'); switchMode(btn.dataset.mode);
+    }));
+    // re-measure after fonts settle (note size changes) and on resize
+    window.addEventListener('resize', () => setLayout(activeMode));
+    if(document.fonts && document.fonts.ready) document.fonts.ready.then(() => setLayout(activeMode));
+    window.addEventListener('load', () => setLayout(activeMode));
+  })();
+
+  /* ============================================================
+     QUOTE NOTE — random pick, crossfade, savable keepsake
+     ============================================================ */
+  const quotes = [
+    "You don't have to have it all figured out today. You just have to keep showing up, and you already do.",
+    "The world needs more people who care this much. Lucky for everyone, that's you.",
+    "Every late night of studying is someone's future getting a little safer.",
+    "You're allowed to be both soft hearted and incredibly capable. You're proof of that.",
+    "Bad days don't mean you're on the wrong path. They mean you're human, and still moving forward.",
+    "Someday, a patient is going to feel calmer just because you walked into the room. That's the kind of person you're becoming.",
+    "Rest counts as productivity too. Take care of the future nurse, not just the future.",
+    "You've survived 100% of your hardest days so far. That's not luck, that's you.",
+    "Confidence isn't knowing everything. It's trusting that you'll figure it out, and you always do.",
+    "Eighteen looks good on you. So does the version of you that's still becoming."
+  ];
+  const quoteText = document.getElementById('quoteText');
+  let lastQuote = 0, quoteBusy = false;
+  quoteText.textContent = quotes[0];
+  function drawEcg(){ /* kept as a hook; the clutter note has no ECG line */ }
+  function pickQuote(){ let i; do { i = Math.floor(Math.random()*quotes.length); } while(i === lastQuote && quotes.length > 1); lastQuote = i; return quotes[i]; }
+
+  document.getElementById('quoteNext').addEventListener('click', () => {
+    if(quoteBusy) return;
+    const next = pickQuote();
+    if(reduceMotion){ quoteText.textContent = next; return; }
+    quoteBusy = true;
+    gsap.timeline({ onComplete:() => { quoteBusy = false; } })
+      .to(quoteText, { autoAlpha:0, scale:0.96, duration:0.28, ease:EASE.smooth })
+      .add(() => { quoteText.textContent = next; })
+      .to(quoteText, { autoAlpha:1, scale:1, duration:0.55, ease:EASE.signature });
+  });
+
+  /* keepsake drawn straight onto a canvas — no html2canvas, so it works off disk */
+  function cssVar(n,f){ const v = getComputedStyle(document.documentElement).getPropertyValue(n).trim(); return v || f; }
+  function wrapLines(ctx, text, maxW){
+    const words = text.split(' '); const lines = []; let line = '';
+    words.forEach((w) => { const t = line ? line+' '+w : w; if(ctx.measureText(t).width > maxW && line){ lines.push(line); line = w; } else line = t; });
+    if(line) lines.push(line); return lines;
+  }
+  document.getElementById('quoteSave').addEventListener('click', async () => {
+    const size = 1080, canvas = document.createElement('canvas');
+    canvas.width = size; canvas.height = size; const ctx = canvas.getContext('2d');
+    const ivory = cssVar('--ivory','#F4EEE4'), ink = cssVar('--ink','#2B2420'), inkSoft = cssVar('--ink-soft','#7C6F64'),
+          coral = cssVar('--coral','#FF4A1F'), gold = cssVar('--gold','#C9A876');
+    try{ if(document.fonts){ await document.fonts.ready; await document.fonts.load("italic 46px 'Cormorant Garamond'"); } }catch(_){}
+    ctx.fillStyle = ivory; ctx.fillRect(0,0,size,size);
+    ctx.strokeStyle = gold; ctx.lineWidth = 2; ctx.strokeRect(64,64,size-128,size-128);
+    ctx.textAlign = 'center';
+    if('letterSpacing' in ctx) ctx.letterSpacing = '6px';
+    ctx.fillStyle = inkSoft; ctx.font = "500 19px 'Work Sans', sans-serif";
+    ctx.fillText('A LITTLE ENCOURAGEMENT', size/2, 248);
+    if('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    ctx.strokeStyle = coral; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    const ex = size/2 - 150, ey = 320;
+    [[0,17],[30,17],[36,5],[42,29],[48,11],[54,17],[120,17]].forEach((p,i) => {
+      const x = ex + p[0]*2.5, y = ey + (p[1]-17)*2.2; i ? ctx.lineTo(x,y) : (ctx.beginPath(), ctx.moveTo(x,y));
+    });
+    ctx.stroke();
+    ctx.fillStyle = ink; ctx.font = "italic 46px 'Cormorant Garamond', serif";
+    const lines = wrapLines(ctx, quoteText.textContent.trim(), size - 280);
+    const lh = 64, startY = size/2 - (lines.length-1)*lh/2;
+    lines.forEach((ln,i) => ctx.fillText(ln, size/2, startY + i*lh));
+    if('letterSpacing' in ctx) ctx.letterSpacing = '5px';
+    ctx.fillStyle = inkSoft; ctx.font = "500 18px 'Work Sans', sans-serif";
+    ctx.fillText('FOR ANGELIQUE · CHAPTER EIGHTEEN', size/2, size - 150);
+    if('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    const link = document.createElement('a');
+    link.download = 'for-angelique.png'; link.href = canvas.toDataURL('image/png'); link.click();
+  });
+
+})();
+</script>
+</body>
+</html>
