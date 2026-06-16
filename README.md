@@ -10,7 +10,7 @@ It's a static site: one HTML file, no build step, no framework. Open it, push it
 
 | # | Section | What it does |
 |---|---------|--------------|
-| 00 | **Loader → Hero** | A 0–100 counter and cycling overlay text, then a row of photos reveals, the center one scales up, the dark overlay clips away, and her name rises into place. |
+| 00 | **Loader → Hero** | Her photo masks in from the bottom as the loader fills (gray and slightly small), then snaps to full colour and size while four more photos peek out into a fan. The photos float, parallax apart on scroll, and any one can be tapped to spin into focus. |
 | 01 | **Introduction** | A word-by-word reveal with small framed photos and doodle icons set *inline within the text*. |
 | 02 | **Gallery** | Seven white-framed photos on an infinite 3D ring — drag to spin, tap a photo to make it twirl. |
 | 03 | **A little encouragement** | A rotating note of encouragement on a "creative clutter" desk; three buttons rearrange the desk (scatter / tidy / journal) with GSAP Flip. The note can be saved as a 1080×1080 keepsake image. |

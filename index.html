@@ -99,67 +99,66 @@ main{ position:relative; z-index:1; }
 .eyebrow--center::after{ display:none; }
 
 /* ============================================================
-   00 / LOADER → HERO  (counter + image reveal)
+   00 / LOADER → HERO  (her photo masks in, then the fan peeks out)
    Defaults below are the REVEALED state, so a no-JS load still shows the hero.
    .intro-armed flips them to the loading state (+ a CSS failsafe in case JS never runs).
    ============================================================ */
 .hero{ position:relative; width:100%; height:100svh; overflow:hidden; }
+.hero-stage{ position:absolute; inset:0; }
 
-.hero-overlay{
-  position:absolute; inset:0; background:var(--overlay);
-  clip-path:polygon(0% 0%, 100% 0%, 100% 0%, 0% 0%); /* revealed = clipped away */
-  will-change:clip-path; z-index:5;
+.hero-photo{
+  position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+  padding:0; background:none; cursor:pointer; -webkit-tap-highlight-color:transparent;
+  width:clamp(190px, 44vw, 300px);
 }
-.counter{ position:absolute; right:2rem; bottom:1.6rem; color:var(--paper); }
-.counter span{ font-family:var(--serif); font-size:clamp(2.6rem,9vw,4.2rem); line-height:1; }
-.overlay-text-container{ position:absolute; top:1.8rem; left:1.8rem; height:2rem; overflow:hidden; }
-.overlay-text{ display:flex; flex-direction:column; transform:translateY(-6rem); will-change:transform; }
-.overlay-text p{
-  color:var(--paper); height:2rem; display:flex; align-items:center;
-  font-family:var(--sans); font-size:0.82rem; letter-spacing:0.18em; text-transform:uppercase;
-}
+.hero-photo--l1, .hero-photo--r1{ width:clamp(140px, 33vw, 222px); }
+.hero-photo--l2, .hero-photo--r2{ width:clamp(110px, 26vw, 175px); }
+.hero-photo--c{ z-index:5; } .hero-photo--l1, .hero-photo--r1{ z-index:4; } .hero-photo--l2, .hero-photo--r2{ z-index:3; }
 
-.hero-images{
-  position:absolute; top:50%; transform:translateY(-50%);
-  width:100%; padding:0 2rem; display:flex; justify-content:center; gap:0.75vw;
-  will-change:gap; z-index:2;
+.hero-photo-inner{
+  display:block; width:100%; aspect-ratio:5/7; overflow:hidden; border-radius:2px;
+  box-shadow:0 26px 60px -26px rgba(43,36,32,0.6); will-change:transform; background:var(--ivory);
 }
-.hero-images .img{
-  width:13vw; aspect-ratio:5/7; overflow:hidden;
-  opacity:1; clip-path:polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%);
-  will-change:opacity, transform, clip-path;
-}
-.hero-images .img img{ width:100%; height:100%; object-fit:cover; object-position:center 22%; }
+.hero-photo-inner img{ width:100%; height:100%; object-fit:cover; object-position:center 18%; pointer-events:none; }
 
+.hero-counter{ position:absolute; right:1.6rem; bottom:1.4rem; font-family:var(--serif); font-size:clamp(2.2rem,8vw,3.6rem); color:var(--ink-soft); opacity:0; z-index:6; }
 .hero-tagline{
-  position:absolute; top:13%; left:0; width:100%; text-align:center;
+  position:absolute; top:12%; left:0; width:100%; text-align:center;
   font-family:var(--sans); font-size:var(--fs-eyebrow); letter-spacing:0.28em;
-  text-transform:uppercase; color:var(--ink-soft); opacity:1; z-index:3;
+  text-transform:uppercase; color:var(--ink-soft); opacity:1; z-index:6;
 }
-.hero-header{ position:absolute; bottom:1.5rem; width:100%; text-align:center; z-index:-1; }
-.hero-header h1{
-  font-family:var(--serif); font-weight:400; line-height:0.85;
-  font-size:clamp(3.6rem, 15vw, 11rem); color:var(--ink);
-}
+.hero-header{ position:absolute; bottom:1.5rem; width:100%; text-align:center; z-index:1; }
+.hero-header h1{ font-family:var(--serif); font-weight:400; line-height:0.85; font-size:clamp(3.6rem, 15vw, 11rem); color:var(--ink); }
 .hero-header .word-mask{ display:inline-block; overflow:hidden; vertical-align:bottom; padding-bottom:0.08em; }
 .hero-header .word-inner{ display:inline-block; transform:translateY(0); will-change:transform; }
 
+/* tap-to-focus backdrop (lives at the top level so it sits above everything) */
+.hero-focus{
+  position:fixed; inset:0; z-index:90; cursor:pointer;
+  display:flex; flex-direction:column; align-items:center; justify-content:flex-end;
+  gap:0.9rem; padding-bottom:13vh; background:rgba(22,18,15,0.80);
+  opacity:0; visibility:hidden;
+}
+.hero-focus-cap{ font-family:var(--hand); font-weight:500; font-size:clamp(1.6rem,6.5vw,2.3rem); color:var(--paper); text-align:center; max-width:80vw; line-height:1.2; }
+.hero-focus-hint{ font-family:var(--sans); font-size:0.58rem; letter-spacing:0.26em; text-transform:uppercase; color:rgba(244,238,228,0.55); }
+.hero-focus-card{ position:fixed; z-index:95; overflow:hidden; border-radius:3px; box-shadow:0 40px 90px -28px rgba(0,0,0,0.65); will-change:transform; pointer-events:none; background:var(--ivory); }
+.hero-focus-card img{ width:100%; height:100%; object-fit:cover; object-position:center 18%; }
+
 /* loading state — only when motion is welcome (reduced-motion users skip the whole show) */
 @media (prefers-reduced-motion: no-preference){
-  .intro-armed .hero-overlay{
-    clip-path:polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%);
-    animation:ovFailsafe 1s var(--ease-signature) 6.5s forwards; /* only fires if JS never boots */
+  .intro-armed .hero-photo--c .hero-photo-inner{
+    filter:grayscale(1); transform:scale(0.78); clip-path:inset(100% 0 0 0);
+    animation:loaderFill 1s var(--ease-signature) 6s forwards; /* only fires if JS never boots */
   }
-  .intro-armed .overlay-text{ transform:translateY(2rem); }
-  .intro-armed .hero-images .img{
-    opacity:0; transform:translateY(50%) scale(0.5);
-    animation:imgFailsafe 1s var(--ease-signature) 6.5s forwards;
-  }
-  .intro-armed .hero-tagline{ opacity:0; animation:tagFailsafe 0.8s var(--ease-smooth) 7.2s forwards; }
-  .intro-armed .hero-header .word-inner{ transform:translateY(110%); animation:wordFailsafe 0.8s var(--ease-signature) 7s forwards; }
+  .intro-armed .hero-photo--l1, .intro-armed .hero-photo--r1,
+  .intro-armed .hero-photo--l2, .intro-armed .hero-photo--r2{ opacity:0; animation:peekFailsafe 1s var(--ease-signature) 6.2s forwards; }
+  .intro-armed .hero-counter{ opacity:1; animation:counterFailsafe 0.6s var(--ease-smooth) 6.4s forwards; }
+  .intro-armed .hero-tagline{ opacity:0; animation:tagFailsafe 0.8s var(--ease-smooth) 6.8s forwards; }
+  .intro-armed .hero-header .word-inner{ transform:translateY(110%); animation:wordFailsafe 0.8s var(--ease-signature) 6.6s forwards; }
 }
-@keyframes ovFailsafe{ to{ clip-path:polygon(0% 0%, 100% 0%, 100% 0%, 0% 0%); } }
-@keyframes imgFailsafe{ to{ opacity:1; transform:none; } }
+@keyframes loaderFill{ to{ clip-path:inset(0% 0 0 0); filter:grayscale(0); transform:scale(1); } }
+@keyframes peekFailsafe{ to{ opacity:1; } }
+@keyframes counterFailsafe{ to{ opacity:0; } }
 @keyframes tagFailsafe{ to{ opacity:1; } }
 @keyframes wordFailsafe{ to{ transform:none; } }
 
@@ -229,26 +228,41 @@ main{ position:relative; z-index:1; }
 
 .clutter-note{
   position:absolute; width:min(420px, 86vw); text-align:center;
-  display:flex; flex-direction:column; align-items:center; gap:1rem; z-index:10;
+  display:flex; flex-direction:column; align-items:center; gap:0.9rem; z-index:10;
+  background:rgba(251,247,240,0.50);            /* translucent so the clutter still reads behind it */
+  border:1px solid var(--gold-soft);
+  padding:clamp(2rem,6vw,2.7rem) clamp(1.5rem,5vw,2rem) clamp(1.7rem,5vw,2.1rem);
+  box-shadow:0 30px 70px -30px rgba(43,36,32,0.5);
 }
+.clutter-note::before{ content:''; position:absolute; inset:8px; border:1px dashed var(--gold-soft); pointer-events:none; } /* inner photo-card frame */
+.clutter-note::after{ content:''; position:absolute; top:-9px; left:50%; transform:translateX(-50%) rotate(-2deg); width:66px; height:18px; background:rgba(255,74,31,0.16); border:1px solid rgba(255,74,31,0.28); } /* a little tape */
 .clutter-note .eyebrow{ justify-content:center; }
+.enc-ecg{ width:96px; height:22px; }
+.enc-ecg path{ fill:none; stroke:var(--coral); stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
 .clutter-quote{
   font-family:var(--serif); font-style:italic;
   font-size:clamp(1.5rem,5.5vw,2rem); line-height:1.3; color:var(--ink);
   min-height:5.2em; display:flex; align-items:center; justify-content:center;
 }
-.clutter-actions{ display:flex; align-items:center; gap:0.6rem; }
 .clutter-btn{
-  min-height:48px; padding:0 1.6rem; display:inline-flex; align-items:center; justify-content:center;
+  position:relative; margin-top:0.1rem; min-height:48px; padding:0 1.7rem;
+  display:inline-flex; align-items:center; justify-content:center;
   font-family:var(--sans); font-size:0.62rem; font-weight:500; letter-spacing:0.22em; text-transform:uppercase;
-  color:var(--ink); border:1px solid var(--gold);
+  color:var(--ink); border:1px solid var(--gold); background:rgba(251,247,240,0.7);
   transition:background-color 0.32s var(--ease-smooth), color 0.32s var(--ease-smooth);
 }
-.clutter-btn:hover{ background:var(--gold); color:var(--paper); }
+/* a soft pulse so the button keeps inviting the tap */
+@media (prefers-reduced-motion: no-preference){ .clutter-btn{ animation:encPulse 2.6s var(--ease-smooth) infinite; } }
+@keyframes encPulse{
+  0%,100%{ box-shadow:0 0 0 0 rgba(255,74,31,0); border-color:var(--gold); }
+  50%{ box-shadow:0 8px 26px -6px rgba(255,74,31,0.55); border-color:var(--coral); }
+}
+.clutter-btn:hover{ background:var(--gold); color:var(--paper); animation-play-state:paused; }
 .clutter-btn:active{ background:var(--coral); border-color:var(--coral); color:var(--paper); }
 .clutter-dl{
-  width:48px; height:48px; flex:none; display:grid; place-items:center;
-  border:1px solid var(--gold-soft); border-radius:50%; color:var(--ink-soft);
+  position:absolute; top:0.7rem; right:0.7rem; z-index:2;
+  width:44px; height:44px; display:grid; place-items:center;
+  border:1px solid var(--gold-soft); border-radius:50%; color:var(--ink-soft); background:rgba(251,247,240,0.7);
   transition:background-color 0.3s var(--ease-smooth), color 0.3s var(--ease-smooth), border-color 0.3s var(--ease-smooth);
 }
 .clutter-dl svg{ width:18px; height:18px; }
@@ -293,10 +307,7 @@ main{ position:relative; z-index:1; }
 
 /* loader/hero — mobile */
 @media (max-width:1000px){
-  .counter{ right:1.1rem; bottom:1.1rem; }
-  .overlay-text-container{ top:1.1rem; left:1.1rem; }
-  .hero-images{ padding:0 0.6rem; }
-  .hero-images .img{ width:26vw; }
+  .hero-counter{ right:1.1rem; bottom:1.1rem; }
   .hero-header{ bottom:2rem; }
 }
 </style>
@@ -306,29 +317,34 @@ main{ position:relative; z-index:1; }
 <div id="ambient" aria-hidden="true"></div>
 <div class="grain" aria-hidden="true"></div>
 
+<div class="hero-focus" id="heroFocus" aria-hidden="true">
+  <p class="hero-focus-cap" id="heroFocusCap"></p>
+  <span class="hero-focus-hint">tap anywhere to close</span>
+</div>
+
 <main>
 
   <!-- 00 / loader → hero -->
   <section class="hero" id="top">
-    <div class="hero-overlay" aria-hidden="true">
-      <div class="counter"><span id="count">0</span></div>
-      <div class="overlay-text-container">
-        <div class="overlay-text">
-          <p>Chapter eighteen</p>
-          <p>Made with love</p>
-          <p>Welcome</p>
-        </div>
-      </div>
+    <div class="hero-stage" id="heroStage">
+      <button class="hero-photo hero-photo--l2" type="button" data-cap="a little montage of her" aria-label="View photo: a little montage of her">
+        <span class="hero-photo-inner"><img src="public/angelique/ANJ-COLLAGE-1.avif" alt=""></span>
+      </button>
+      <button class="hero-photo hero-photo--l1" type="button" data-cap="pretty without trying" aria-label="View photo: pretty without trying">
+        <span class="hero-photo-inner"><img src="public/angelique/ANJ-2.avif" alt=""></span>
+      </button>
+      <button class="hero-photo hero-photo--c" type="button" data-cap="the girl of the hour" aria-label="View photo: the girl of the hour">
+        <span class="hero-photo-inner"><img src="public/angelique/ANJ-1.avif" alt="Angelique"></span>
+      </button>
+      <button class="hero-photo hero-photo--r1" type="button" data-cap="simply glowing" aria-label="View photo: simply glowing">
+        <span class="hero-photo-inner"><img src="public/angelique/ANJ-3.avif" alt=""></span>
+      </button>
+      <button class="hero-photo hero-photo--r2" type="button" data-cap="main character, always" aria-label="View photo: main character, always">
+        <span class="hero-photo-inner"><img src="public/angelique/ANJ-COLLAGE-2.avif" alt=""></span>
+      </button>
     </div>
 
-    <div class="hero-images" aria-hidden="true">
-      <div class="img"><img src="public/angelique/ANJ-COLLAGE-1.avif" alt=""></div>
-      <div class="img"><img src="public/angelique/ANJ-COLLAGE-2.avif" alt=""></div>
-      <div class="img hero-img"><img src="public/angelique/ANJ-1.avif" alt="Angelique"></div>
-      <div class="img"><img src="public/angelique/ANJ-COLLAGE-3.avif" alt=""></div>
-      <div class="img"><img src="public/angelique/ANJ-2.avif" alt=""></div>
-    </div>
-
+    <div class="hero-counter" aria-hidden="true"><span id="count">0</span></div>
     <p class="hero-tagline">a small editorial &middot; eighteen, and onward</p>
     <div class="hero-header"><h1>Angelique</h1></div>
   </section>
@@ -374,14 +390,13 @@ main{ position:relative; z-index:1; }
   <section class="encourage" id="encouragement" aria-labelledby="enc-h">
     <div class="clutter" id="clutter">
       <div class="clutter-note" id="clutterNote">
+        <button class="clutter-dl" id="quoteSave" type="button" aria-label="Download this note as an image">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/></svg>
+        </button>
+        <svg class="enc-ecg" viewBox="0 0 120 28" aria-hidden="true"><path id="encEcg" d="M0 14 H34 L40 4 L46 24 L52 9 L58 14 H120"/></svg>
         <h2 id="enc-h" class="eyebrow eyebrow--center">A little encouragement</h2>
         <p class="clutter-quote" id="quoteText" aria-live="polite"></p>
-        <div class="clutter-actions">
-          <button class="clutter-btn" id="quoteNext" type="button">Tap for a little encouragement</button>
-          <button class="clutter-dl" id="quoteSave" type="button" aria-label="Download this note as an image">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/></svg>
-          </button>
-        </div>
+        <button class="clutter-btn" id="quoteNext" type="button">Tap for a little encouragement</button>
       </div>
 
       <div class="clutter-item" id="cl-music"><img src="public/clutter/music.avif" alt="" loading="lazy"></div>
@@ -552,54 +567,152 @@ main{ position:relative; z-index:1; }
   }
 
   /* ============================================================
-     LOADER → HERO  (counter + image reveal; "hop"/power → tokens)
+     LOADER → HERO
+     Her center photo masks in (bottom→top) with the loading progress while gray + small;
+     on finish it goes full colour/size and the four side photos peek out into a fan.
+     Then everything floats, parallaxes on scroll, and any photo can be tapped to focus.
      ============================================================ */
+  let enableFocus = function(){};  // wired up once the hero settles
   (function runHero(){
     const countEl = document.getElementById('count');
-    const counter = { v:0 };
+    const counterWrap = document.querySelector('.hero-counter');
     const words = maskSplit(document.querySelector('.hero-header h1'));
-    function unlock(){ document.documentElement.classList.remove('intro-lock'); if(lenis) lenis.start(); }
+
+    const photos = {
+      c:  document.querySelector('.hero-photo--c'),
+      l1: document.querySelector('.hero-photo--l1'),
+      r1: document.querySelector('.hero-photo--r1'),
+      l2: document.querySelector('.hero-photo--l2'),
+      r2: document.querySelector('.hero-photo--r2')
+    };
+    const all = [photos.l2, photos.l1, photos.c, photos.r1, photos.r2];
+    const sides = [photos.l1, photos.r1, photos.l2, photos.r2];
+    const cInner = photos.c.querySelector('.hero-photo-inner');
+
+    function fanX(){
+      const cW = photos.c.offsetWidth || 240;
+      return { c:0, l1:-cW*0.50, r1:cW*0.50, l2:-cW*0.85, r2:cW*0.85 };
+    }
+    function layoutHero(){
+      const fx = fanX();
+      gsap.set(photos.c,  { xPercent:-50, yPercent:-50, x:fx.c,  zIndex:5 });
+      gsap.set(photos.l1, { xPercent:-50, yPercent:-50, x:fx.l1, zIndex:4 });
+      gsap.set(photos.r1, { xPercent:-50, yPercent:-50, x:fx.r1, zIndex:4 });
+      gsap.set(photos.l2, { xPercent:-50, yPercent:-50, x:fx.l2, zIndex:3 });
+      gsap.set(photos.r2, { xPercent:-50, yPercent:-50, x:fx.r2, zIndex:3 });
+    }
+    layoutHero();
+    window.addEventListener('resize', layoutHero);
+
+    /* --- tap a photo → it spins to the centre over a backdrop, with a caption --- */
+    const focusEl = document.getElementById('heroFocus');
+    const focusCap = document.getElementById('heroFocusCap');
+    let focusOpen = false, focusCard = null, focusSrc = null, tgt = null;
+
+    function openFocus(el){
+      if(focusOpen) return; focusOpen = true; focusSrc = el;
+      const img = el.querySelector('img'); const r = img.getBoundingClientRect();
+      focusCard = document.createElement('div'); focusCard.className = 'hero-focus-card';
+      const ci = document.createElement('img'); ci.src = img.src; ci.alt = ''; focusCard.appendChild(ci);
+      document.body.appendChild(focusCard);
+
+      const vw = window.innerWidth, vh = window.innerHeight;
+      const tw = Math.min(vw*0.74, 330), th = tw * (r.height / r.width);
+      const tl = (vw - tw)/2, tt = (vh - th)/2 - vh*0.04;
+      tgt = { tl, tt, tw, th, cx:tl+tw/2, cy:tt+th/2 };
+      gsap.set(focusCard, { top:tt, left:tl, width:tw, height:th, transformPerspective:900, transformOrigin:'50% 50%' });
+
+      focusCap.textContent = el.dataset.cap || '';
+      focusEl.setAttribute('aria-hidden','false');
+
+      const sx = r.width / tw, dx = (r.left + r.width/2) - tgt.cx, dy = (r.top + r.height/2) - tgt.cy;
+      if(reduceMotion){
+        gsap.set(focusEl, { autoAlpha:1 }); gsap.set(focusCard, { x:0, y:0, scale:1 });
+        gsap.set(focusCap, { autoAlpha:1 }); return;
+      }
+      gsap.set(focusCard, { x:dx, y:dy, scale:sx, rotationY:0 });
+      gsap.to(focusEl, { autoAlpha:1, duration:0.4, ease:EASE.smooth });
+      gsap.timeline()
+        .to(focusCard, { x:0, y:0, scale:1, rotationY:360, duration:0.95, ease:EASE.signature })
+        .fromTo(focusCap, { autoAlpha:0, y:12 }, { autoAlpha:1, y:0, duration:0.5, ease:EASE.signature }, '-=0.35');
+    }
+    function closeFocus(){
+      if(!focusOpen || !focusCard) return;
+      const r = focusSrc.querySelector('img').getBoundingClientRect();
+      const done = () => { if(focusCard){ focusCard.remove(); focusCard = null; } focusOpen = false; focusEl.setAttribute('aria-hidden','true'); };
+      if(reduceMotion){ gsap.set(focusEl, { autoAlpha:0 }); done(); return; }
+      const sx = r.width / tgt.tw, dx = (r.left + r.width/2) - tgt.cx, dy = (r.top + r.height/2) - tgt.cy;
+      gsap.to(focusCap, { autoAlpha:0, duration:0.25, ease:EASE.smooth });
+      gsap.to(focusEl, { autoAlpha:0, duration:0.45, ease:EASE.smooth, delay:0.12 });
+      gsap.to(focusCard, { x:dx, y:dy, scale:sx, rotationY:0, duration:0.7, ease:EASE.signature, onComplete:done });
+    }
+    enableFocus = function(){
+      all.forEach((el) => el.addEventListener('click', () => openFocus(el)));
+      focusEl.addEventListener('click', closeFocus);
+    };
+
+    /* --- subtle playful float + scroll parallax (drastically varied speeds) --- */
+    function startFloat(){
+      all.forEach((el,i) => {
+        const inner = el.querySelector('.hero-photo-inner');
+        gsap.to(inner, { y: '-=' + (7 + i*2), duration: 2 + i*0.35, repeat:-1, yoyo:true, ease:EASE.smooth, delay: i*0.12 });
+      });
+    }
+    function enableParallax(){
+      if(!hasST) return;
+      [[photos.c,-40], [photos.l1,-95], [photos.r1,-140], [photos.l2,-220], [photos.r2,-260]].forEach(([el,d]) => {
+        gsap.to(el, { y:d, ease:EASE.none, scrollTrigger:{ trigger:'.hero', start:'top top', end:'bottom top', scrub:true } });
+      });
+    }
+    function settle(){
+      layoutHero();                                   // snap the fan to final in case of resize mid-load
+      document.documentElement.classList.remove('intro-lock');
+      if(lenis) lenis.start();
+      startFloat(); enableParallax(); enableFocus();
+    }
 
     if(reduceMotion){
       countEl.textContent = '100';
-      gsap.set('.hero-overlay', { clipPath:'polygon(0% 0%, 100% 0%, 100% 0%, 0% 0%)' });
-      gsap.set('.hero-images .img', { opacity:1, y:0, scale:1, clipPath:'none' });
-      gsap.set('.overlay-text', { y:'-6rem' });
+      gsap.set(cInner, { clipPath:'inset(0% 0 0 0)', filter:'grayscale(0)', scale:1 });
+      gsap.set(sides, { opacity:1 });
+      gsap.set(counterWrap, { opacity:0 });
       gsap.set('.hero-tagline', { opacity:1 });
       gsap.set(words, { yPercent:0 });
-      return; // never locked, nothing to unlock
+      enableFocus();                                  // tapping still works, just no motion
+      return;
     }
 
     document.documentElement.classList.add('intro-lock');
     if(lenis) lenis.stop();
 
-    // initial (loading) states, set inline so the hand-off from .intro-armed is seamless
-    gsap.set('.hero-overlay', { clipPath:'polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)' });
-    gsap.set('.hero-images .img', { opacity:0, y:'50%', scale:0.5, clipPath:'polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)' });
-    gsap.set('.overlay-text', { y:'2rem' });
+    // loading state (sides stacked behind centre, centre masked + gray + small)
+    gsap.set(counterWrap, { opacity:1 });
+    gsap.set(cInner, { clipPath:'inset(100% 0 0 0)', filter:'grayscale(1)', scale:0.78 });
+    gsap.set(sides, { opacity:0, x:0 });
     gsap.set('.hero-tagline', { opacity:0 });
     gsap.set(words, { yPercent:110 });
 
-    gsap.timeline({ delay:0.4 }).to(counter, {
-      v:100, duration:4, ease:EASE.signature,
-      onUpdate:() => { countEl.textContent = Math.floor(counter.v); }
+    const counter = { v:0 }, fx = fanX();
+    const tl = gsap.timeline({ delay:0.4 });
+
+    tl.to(counter, {
+      v:100, duration:3.4, ease:EASE.signature,
+      onUpdate:() => {
+        countEl.textContent = Math.floor(counter.v);
+        cInner.style.clipPath = 'inset(' + (100 - counter.v).toFixed(2) + '% 0 0 0)'; // reveal her bottom→top with progress
+      }
     });
 
-    gsap.timeline({ delay:0.7 })
-      .to('.overlay-text', { y:'0rem',  duration:0.75, ease:EASE.signature })
-      .to('.overlay-text', { y:'-2rem', duration:0.75, ease:EASE.signature, delay:0.55 })
-      .to('.overlay-text', { y:'-4rem', duration:0.75, ease:EASE.signature, delay:0.55 })
-      .to('.overlay-text', { y:'-6rem', duration:0.75, ease:EASE.signature, delay:0.75 });
-
-    gsap.timeline({ delay:0.5, onComplete:unlock })
-      .to('.hero-images .img', { y:0, opacity:1, stagger:0.05, duration:1, ease:EASE.signature })
-      .to('.hero-images', { gap:'0.75vw', duration:1, delay:0.5, ease:EASE.signature })   // one-shot layout move — the reference's signature spread
-      .to('.hero-images .img', { scale:1, duration:1, ease:EASE.signature }, '<')
-      .to('.hero-images .img:not(.hero-img)', { clipPath:'polygon(0% 0%, 100% 0%, 100% 0%, 0% 0%)', duration:1, stagger:0.1, ease:EASE.signature })
-      .to('.hero-img', { scale:2, duration:1, ease:EASE.signature })
-      .to('.hero-overlay', { clipPath:'polygon(0% 0%, 100% 0%, 100% 0%, 0% 0%)', duration:1, ease:EASE.signature })
-      .to(words, { yPercent:0, duration:0.75, stagger:0.1, ease:EASE.signature }, '-=0.5')
-      .to('.hero-tagline', { opacity:1, duration:0.6, ease:EASE.smooth }, '-=0.3');
+    // finished loading → full colour/size, then the fan peeks out + name rises
+    tl.to(cInner, { filter:'grayscale(0)', scale:1, duration:1, ease:EASE.signature }, '+=0.15')
+      .to(counterWrap, { opacity:0, duration:0.5, ease:EASE.smooth }, '<')
+      .to(photos.l1, { x:fx.l1, opacity:1, duration:1, ease:EASE.signature }, '<0.15')
+      .to(photos.r1, { x:fx.r1, opacity:1, duration:1, ease:EASE.signature }, '<')
+      .to(photos.l2, { x:fx.l2, opacity:1, duration:1, ease:EASE.signature }, '<0.1')
+      .to(photos.r2, { x:fx.r2, opacity:1, duration:1, ease:EASE.signature }, '<')
+      .to('.hero-tagline', { opacity:1, duration:0.6, ease:EASE.smooth }, '<0.2')
+      .to(words, { yPercent:0, duration:0.75, stagger:0.1, ease:EASE.signature }, '<')
+      .add(settle);
   })();
 
   /* ---- scroll scenes ---- */
@@ -755,7 +868,10 @@ main{ position:relative; z-index:1; }
   const quoteText = document.getElementById('quoteText');
   let lastQuote = 0, quoteBusy = false;
   quoteText.textContent = quotes[0];
-  function drawEcg(){ /* kept as a hook; the clutter note has no ECG line */ }
+  const encEcg = document.getElementById('encEcg');
+  let encLen = 0;
+  if(encEcg){ encLen = encEcg.getTotalLength(); if(hasST && !reduceMotion){ encEcg.style.strokeDasharray = encLen; encEcg.style.strokeDashoffset = encLen; } }
+  function drawEcg(){ if(encEcg && encLen){ gsap.to(encEcg, { strokeDashoffset:0, duration:0.9, ease:EASE.smooth }); } } // heartbeat draws as the card scrolls in
   function pickQuote(){ let i; do { i = Math.floor(Math.random()*quotes.length); } while(i === lastQuote && quotes.length > 1); lastQuote = i; return quotes[i]; }
 
   document.getElementById('quoteNext').addEventListener('click', () => {
